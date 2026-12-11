@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="uk" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WowCut Studio UA — AI Відеоредактор Shorts & Reels</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Montserrat:wght@700;900&family=Oswald:wght@700&family=Rubik:wght@700;900&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #09090b; color: #f4f4f5; }
+    .glass { background: rgba(24, 24, 27, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="border-b border-zinc-800 bg-zinc-950/90 sticky top-0 z-30 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-violet-600 to-amber-400 flex items-center justify-center font-black text-black text-lg">W</div>
+      <div>
+        <span class="font-black text-lg tracking-tight">WowCut <span class="text-amber-400">Studio UA</span></span>
+        <span class="ml-2 text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Server 24/7</span>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="openModal('keysModal')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold border border-zinc-700">🔑 API Ключі</button>
+      <button onclick="exportServerMP4()" class="px-4 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black text-xs font-extrabold">⬇ Експорт MP4 (FFmpeg)</button>
+      <button onclick="downloadSRT()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold border border-zinc-700">.SRT</button>
+    </div>
+  </header>
+
+  <section class="border-b border-zinc-800 bg-zinc-900/50 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+      <div class="flex-1 flex gap-2">
+        <input id="videoUrlInput" type="text" placeholder="Вставте посилання на YouTube або Twitch..." class="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
+        <button onclick="handleUrlDownload()" class="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 font-bold text-sm whitespace-nowrap">Знайти моменти</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-zinc-500 text-xs">або</span>
+        <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-sm font-semibold whitespace-nowrap">
+          📁 Завантажити файл
+          <input type="file" id="fileInput" accept="video/*" class="hidden" onchange="handleFileUpload(event)" />
+        </label>
+      </div>
+    </div>
+    <div id="statusBar" class="max-w-7xl mx-auto mt-2 hidden">
+      <div class="flex items-center gap-3 text-xs bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2">
+        <div id="statusSpinner" class="w-3.5 h-3.5 border-2 border-amber-400 border-t-transparent rounded-full animate-spin"></div>
+        <span id="statusText" class="text-zinc-300">Готово</span>
+      </div>
+    </div>
+  </section>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <div class="lg:col-span-4 flex flex-col gap-4">
+      <div class="glass rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold text-sm uppercase text-zinc-400">🔥 AI Wow-Моменти</h2>
+          <button onclick="runAiAnalysis()" class="text-xs text-amber-400 hover:underline font-semibold">Переаналізувати</button>
+        </div>
+        <div id="clipsList" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+          <p class="text-xs text-zinc-500">Завантажте відео або вставте посилання.</p>
+        </div>
+      </div>
+      <div class="glass rounded-2xl p-4 flex-1 flex flex-col">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="font-bold text-sm uppercase text-zinc-400">📝 Субтитри та переклад</h2>
+          <select id="langSelect" onchange="translateSubs()" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs">
+            <option value="">Оригінал</option>
+            <option value="Ukrainian">Українська</option>
+            <option value="English">English</option>
+            <option value="Polish">Polski</option>
+            <option value="German">Deutsch</option>
+            <option value="Spanish">Español</option>
+          </select>
+        </div>
+        <div id="wordsEditor" class="flex-1 overflow-y-auto max-h-80 flex flex-wrap gap-1.5 content-start p-2 bg-zinc-950/60 rounded-xl border border-zinc-800/80"></div>
+      </div>
+    </div>
+
+    <div class="lg:col-span-4 flex flex-col items-center justify-start gap-3">
+      <div class="flex items-center gap-2 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+        <button onclick="setAspect('9:16')" id="btnAspect916" class="px-3 py-1 rounded-lg text-xs font-bold bg-amber-400 text-black">9:16 Shorts</button>
+        <button onclick="setAspect('16:9')" id="btnAspect169" class="px-3 py-1 rounded-lg text-xs font-bold text-zinc-400">16:9 YouTube</button>
+        <label class="flex items-center gap-1.5 px-2 text-xs text-zinc-300 cursor-pointer">
+          <input type="checkbox" id="skipPausesChk" checked class="accent-amber-400" /> ✂ Паузи
+        </label>
+      </div>
+      <div id="playerFrame" class="relative bg-black rounded-2xl overflow-hidden border border-zinc-800 shadow-2xl w-[290px] h-[515px] flex items-center justify-center">
+        <video id="mainVideo" class="w-full h-full object-cover" playsinline controls></video>
+        <div id="subtitleOverlay" class="pointer-events-none absolute inset-x-3 bottom-16 text-center select-none leading-tight"></div>
+      </div>
+      <div class="glass rounded-xl p-3 w-full max-w-[340px] flex items-center justify-between gap-2 text-xs">
+        <div><span class="text-zinc-400">Старт:</span><input id="clipStartInput" type="number" step="0.1" value="0" class="w-16 bg-zinc-950 border border-zinc-700 rounded px-2 py-1 ml-1" /></div>
+        <div><span class="text-zinc-400">Кінець:</span><input id="clipEndInput" type="number" step="0.1" value="30" class="w-16 bg-zinc-950 border border-zinc-700 rounded px-2 py-1 ml-1" /></div>
+      </div>
+    </div>
+
+    <div class="lg:col-span-4 flex flex-col gap-4">
+      <div class="glass rounded-2xl p-4">
+        <h2 class="font-bold text-sm uppercase text-zinc-400 mb-3">🎨 Стилі субтитрів (11 пресетів)</h2>
+        <div id="presetsGrid" class="grid grid-cols-3 gap-2 mb-4"></div>
+        <div class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-zinc-400 block mb-1">Шрифт</label>
+              <select id="fontSelect" onchange="updateSubStyle()" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5">
+                <option value="Inter">Inter Black</option>
+                <option value="Montserrat">Montserrat</option>
+                <option value="Oswald">Oswald Bold</option>
+                <option value="Rubik">Rubik Bold</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-zinc-400 block mb-1">Колір</label>
+              <input id="accentColorInput" type="color" value="#FACC15" onchange="updateSubStyle()" class="w-full h-8 bg-zinc-950 border border-zinc-700 rounded-lg" />
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <label class="flex items-center gap-2"><input type="checkbox" id="uppercaseChk" checked onchange="updateSubStyle()" class="accent-amber-400" /> UPPER CASE</label>
+            <label class="flex items-center gap-2"><input type="checkbox" id="plateChk" onchange="updateSubStyle()" class="accent-amber-400" /> Плашка</label>
+          </div>
+        </div>
+      </div>
+      <div class="glass rounded-2xl p-4">
+        <h2 class="font-bold text-sm uppercase text-zinc-400 mb-2">🎬 B-Roll (Pexels)</h2>
+        <div class="flex gap-2 mb-3">
+          <input id="brollQuery" type="text" placeholder="money, city, tech..." class="flex-1 bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs" />
+          <button onclick="fetchBroll()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold">Пошук</button>
+        </div>
+        <div id="brollGrid" class="grid grid-cols-3 gap-2"></div>
+      </div>
+    </div>
+  </main>
+
+  <div id="keysModal" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-50 p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base">🔑 API Ключі</h3>
+        <button onclick="closeModal('keysModal')" class="text-zinc-400 hover:text-white">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div><label class="block text-zinc-300 mb-1">Groq API Key (Whisper)</label><input id="groqKeyInput" type="password" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2" /></div>
+        <div><label class="block text-zinc-300 mb-1">Gemini API Key</label><input id="geminiKeyInput" type="password" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2" /></div>
+        <div><label class="block text-zinc-300 mb-1">Pexels API Key</label><input id="pexelsKeyInput" type="password" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2" /></div>
+      </div>
+      <button onclick="saveKeys()" class="w-full py-2.5 rounded-xl bg-amber-400 text-black font-bold text-sm">Зберегти</button>
+    </div>
+  </div>
+
+  <script>
+    const PRESETS = [
+      { name: 'Pulse', font: 'Inter', color: '#FACC15', upper: true, plate: false },
+      { name: 'Studio', font: 'Montserrat', color: '#38BDF8', upper: false, plate: false },
+      { name: 'Rhythm', font: 'Rubik', color: '#4ADE80', upper: true, plate: true },
+      { name: 'Boom!', font: 'Oswald', color: '#FB7185', upper: true, plate: false },
+      { name: 'Clean', font: 'Inter', color: '#FFFFFF', upper: false, plate: false },
+      { name: 'Promo', font: 'Montserrat', color: '#F97316', upper: true, plate: true },
+      { name: 'Dynamic', font: 'Rubik', color: '#A855F7', upper: true, plate: false },
+      { name: 'Impact', font: 'Oswald', color: '#EAB308', upper: true, plate: true },
+      { name: 'Marker', font: 'Inter', color: '#22C55E', upper: false, plate: true },
+      { name: 'Story', font: 'Montserrat', color: '#F43F5E', upper: false, plate: false },
+      { name: 'Label', font: 'Inter', color: '#000000', upper: true, plate: true }
+    ];
+    let state = { jobId: null, words: [], clips: [], pauses: [], aspect: '9:16', style: { ...PRESETS[0] } };
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('groqKeyInput').value = localStorage.getItem('wc_groq') || '';
+      document.getElementById('geminiKeyInput').value = localStorage.getItem('wc_gemini') || '';
+      document.getElementById('pexelsKeyInput').value = localStorage.getItem('wc_pexels') || '';
+      const grid = document.getElementById('presetsGrid');
+      PRESETS.forEach((p, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'px-2 py-2 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold';
+        btn.textContent = p.name;
+        btn.onclick = () => { state.style = { ...PRESETS[idx] }; document.getElementById('fontSelect').value = state.style.font; document.getElementById('accentColorInput').value = state.style.color; document.getElementById('uppercaseChk').checked = state.style.upper; document.getElementById('plateChk').checked = state.style.plate; onVideoTick(); };
+        grid.appendChild(btn);
+      });
+      document.getElementById('mainVideo').addEventListener('timeupdate', onVideoTick);
+    });
+    function showStatus(msg, loading = true) { document.getElementById('statusBar').classList.remove('hidden'); document.getElementById('statusText').textContent = msg; document.getElementById('statusSpinner').style.display = loading ? 'block' : 'none'; }
+    function openModal(id) { document.getElementById(id).classList.replace('hidden', 'flex'); }
+    function closeModal(id) { document.getElementById(id).classList.replace('flex', 'hidden'); }
+    function saveKeys() { localStorage.setItem('wc_groq', document.getElementById('groqKeyInput').value.trim()); localStorage.setItem('wc_gemini', document.getElementById('geminiKeyInput').value.trim()); localStorage.setItem('wc_pexels', document.getElementById('pexelsKeyInput').value.trim()); closeModal('keysModal'); showStatus('Ключі збережено', false); }
+    async function handleUrlDownload() {
+      const url = document.getElementById('videoUrlInput').value.trim();
+      if (!url) return;
+      showStatus('Завантаження відео через yt-dlp...');
+      const res = await fetch('/api/download-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+      const data = await res.json();
+      if (!res.ok) return showStatus('Помилка: ' + data.detail, false);
+      state.jobId = data.job_id; document.getElementById('mainVideo').src = data.video_url;
+      await runAiAnalysis();
+    }
+    async function handleFileUpload(ev) {
+      const file = ev.target.files[0]; if (!file) return;
+      showStatus('Завантаження файлу...');
+      const fd = new FormData(); fd.append('file', file);
+      const res = await fetch('/api/upload-file', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) return showStatus('Помилка: ' + data.detail, false);
+      state.jobId = data.job_id; document.getElementById('mainVideo').src = data.video_url;
+      await runAiAnalysis();
+    }
+    async function runAiAnalysis() {
+      if (!state.jobId) return;
+      showStatus('AI розпізнає мову та шукає Wow-моменти...');
+      const fd = new FormData(); fd.append('job_id', state.jobId); fd.append('groq_key', localStorage.getItem('wc_groq') || ''); fd.append('gemini_key', localStorage.getItem('wc_gemini') || '');
+      const res = await fetch('/api/process-ai', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) return showStatus('Помилка AI: ' + data.detail, false);
+      state.words = data.words || []; state.clips = data.clips || []; state.pauses = data.pauses || [];
+      const cBox = document.getElementById('clipsList'); cBox.innerHTML = '';
+      state.clips.forEach(c => {
+        const d = document.createElement('div'); d.className = 'p-3 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-amber-400 cursor-pointer';
+        d.innerHTML = `<div class="flex justify-between"><span class="font-bold text-xs">${c.title}</span><span class="text-amber-400 font-black text-xs">${c.score}</span></div><p class="text-[11px] text-zinc-400 mt-1">${c.reason || ''}</p>`;
+        d.onclick = () => { document.getElementById('clipStartInput').value = c.start; document.getElementById('clipEndInput').value = c.end; const v = document.getElementById('mainVideo'); v.currentTime = c.start; v.play(); };
+        cBox.appendChild(d);
+      });
+      const wBox = document.getElementById('wordsEditor'); wBox.innerHTML = '';
+      state.words.forEach((w, i) => {
+        const s = document.createElement('span'); s.contentEditable = true; s.className = 'px-1.5 py-0.5 rounded bg-zinc-900 text-xs border border-zinc-800'; s.textContent = w.word;
+        s.oninput = () => { state.words[i].word = s.textContent.trim(); }; s.onclick = () => { document.getElementById('mainVideo').currentTime = w.start; };
+        wBox.appendChild(s);
+      });
+      showStatus(`Готово! Слів: ${state.words.length}, кліпів: ${state.clips.length}`, false);
+    }
+    function onVideoTick() {
+      const v = document.getElementById('mainVideo'), t = v.currentTime;
+      if (document.getElementById('skipPausesChk').checked && !v.paused) {
+        for (const p of state.pauses) if (t >= p.start && t < p.end) { v.currentTime = p.end; return; }
+      }
+      const ov = document.getElementById('subtitleOverlay');
+      const idx = state.words.findIndex(w => t >= w.start && t <= w.end);
+      if (idx === -1) { ov.innerHTML = ''; return; }
+      const ch = state.words.slice(Math.floor(idx / 3) * 3, Math.floor(idx / 3) * 3 + 3), st = state.style;
+      ov.style.fontFamily = `'${st.font}', sans-serif`;
+      ov.innerHTML = ch.map(it => {
+        const act = (t >= it.start && t <= it.end), txt = st.upper ? it.word.toUpperCase() : it.word;
+        if (act) return `<span style="${st.plate ? `background:${st.color};color:#000;padding:2px 6px;border-radius:6px;` : `color:${st.color};`}font-weight:900;text-shadow:0 2px 8px #000;font-size:22px;">${txt}</span>`;
+        return `<span style="color:#fff;font-weight:800;text-shadow:0 2px 8px #000;font-size:20px;">${txt}</span>`;
+      }).join(' ');
+    }
+    function updateSubStyle() { state.style.font = document.getElementById('fontSelect').value; state.style.color = document.getElementById('accentColorInput').value; state.style.upper = document.getElementById('uppercaseChk').checked; state.style.plate = document.getElementById('plateChk').checked; onVideoTick(); }
+    function setAspect(r) { state.aspect = r; const f = document.getElementById('playerFrame'); f.className = r === '9:16' ? 'relative bg-black rounded-2xl overflow-hidden border border-zinc-800 shadow-2xl w-[290px] h-[515px] flex items-center justify-center' : 'relative bg-black rounded-2xl overflow-hidden border border-zinc-800 shadow-2xl w-full h-[250px] flex items-center justify-center'; }
+    async function translateSubs() {
+      const lang = document.getElementById('langSelect').value; if (!lang || !state.words.length) return;
+      showStatus(`Переклад на ${lang}...`);
+      const res = await fetch('/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ words: state.words, target_lang: lang, gemini_key: localStorage.getItem('wc_gemini') || '' }) });
+      const data = await res.json();
+      if (res.ok) { state.words = data.words; showStatus(`Перекладено на ${lang}`, false); }
+    }
+    async function fetchBroll() {
+      const q = document.getElementById('brollQuery').value.trim(); if (!q) return;
+      const res = await fetch('/api/broll', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: q, pexels_key: localStorage.getItem('wc_pexels') || '' }) });
+      const data = await res.json(); const g = document.getElementById('brollGrid'); g.innerHTML = '';
+      (data.videos || []).forEach(v => { g.innerHTML += `<a href="${v.url}" target="_blank"><img src="${v.image}" class="w-full h-20 object-cover rounded-lg border border-zinc-700" /></a>`; });
+    }
+    async function exportServerMP4() {
+      if (!state.jobId) return;
+      showStatus('Рендер MP4 на сервері...');
+      const fd = new FormData(); fd.append('job_id', state.jobId); fd.append('start_time', document.getElementById('clipStartInput').value); fd.append('end_time', document.getElementById('clipEndInput').value); fd.append('aspect', state.aspect); fd.append('words_json', JSON.stringify(state.words)); fd.append('primary_color', state.style.color); fd.append('uppercase', state.style.upper);
+      const res = await fetch('/api/export-mp4', { method: 'POST', body: fd }); const data = await res.json();
+      if (!res.ok) return showStatus('Помилка: ' + data.detail, false);
+      showStatus('MP4 готовий!', false); const a = document.createElement('a'); a.href = data.download_url; a.download = data.filename; a.click();
+    }
+    function downloadSRT() {
+      if (!state.words.length) return;
+      let out = ''; for (let i = 0; i < state.words.length; i += 3) { const ch = state.words.slice(i, i + 3); out += `${Math.floor(i/3)+1}\n00:00:${String(Math.floor(ch[0].start)).padStart(2,'0')},000 --> 00:00:${String(Math.floor(ch[ch.length-1].end)).padStart(2,'0')},000\n${ch.map(x=>x.word).join(' ')}\n\n`; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out])); a.download = 'subtitles.srt'; a.click();
+    }
+  </script>
+</body>
+</html>
